@@ -1,6 +1,6 @@
 import {course,counts,stations,practiceRound} from './workshop.js'
 import {preparePiano,pianoSource,pitchName} from './piano.js'
-const {lessons,voice,instructions,workshopLines}=await (await fetch('lessons.json?v=studio1')).json()
+const {lessons,voice,instructions,workshopLines}=await (await fetch('lessons.json?v=voice-audit1')).json()
 const app=document.querySelector('#app')
 const names=['도','레','미','파','솔','라','시','높은 도']
 const pitches=[60,62,64,65,67,69,71,72], leftPitches=[53,55,57,59,60,62,64,65]
@@ -76,8 +76,10 @@ async function narrate(lines){
  quiet()
  const run=narrationRun
  for(const line of lines){
-  const clip=new Audio(voice[line].src+'?v=month2-dec08')
+  const clip=new Audio(voice[line].src+'?v=voice-audit1')
   clip.preload='auto'
+  const subtitle=$('.turn-line,.direction')
+  if(subtitle)subtitle.textContent=line
   const portrait=$('.speech img')
   if(portrait){portrait.src='assets/'+voice[line].role+'.webp';portrait.alt=({ilo:'일오',sami:'삼이',sella:'셀라'})[voice[line].role]}
   speech=clip
@@ -105,6 +107,7 @@ async function gameSpeech(lines,after){
  if(scene!==at)return
  board.inert=false;delete board.dataset.listening
  if(status)status.textContent='이제 네 차례야!'
+ if(!locked)updatePrompt()
  if(!ok)message('안내를 들으려면 다시 설명 듣기를 눌러 줘.')
  after?.()
 }
@@ -124,7 +127,7 @@ function frame(){return '<header><button id="home">차시 목록</button><strong
 function home(){ $('#home').onclick=menu }
 function movie(n){
  clear();audio();lesson=n;station=0;round=0;studioDone=false;phase=0;step=0;app.style.setProperty('--room','url(assets/'+lessons[n].room+'.webp)')
- app.innerHTML=frame()+'<section class="movie"><video controls playsinline preload="auto" src="films/'+n+'.mp4'+(n===13?'?v=clean-start':'')+'"></video><button id="begin">교육 게임 시작</button></section>';home()
+ app.innerHTML=frame()+'<section class="movie"><video controls playsinline preload="auto" src="films/'+n+'.mp4?v=voice-audit1"></video><button id="begin">교육 게임 시작</button></section>';home()
  const v=$('video');v.onended=draw;v.play().catch(()=>{});$('#begin').onclick=draw
 }
 function staffSvg(t,guide){
@@ -144,10 +147,10 @@ function keyHtml(t,guide){const notes=t.left?leftPitches:pitches,black=t.left?[1
  return '<div class="keys">'+notes.map((p,i)=>{const label=t.left?['파','솔','라','시','가온도','레','미','파'][i]:names[i];return '<button class="white'+(guide&&!t.echo&&p===t.answer[index]?' lit':'')+'" data-key="'+p+'" aria-label="'+(i+1)+'번째 흰건반">'+(guide?label:t.left&&p===60||t.reference&&p===60?'가온도':t.startG&&p===67?'솔':'')+'</button>'}).join('')+black.map(i=>'<button class="black" data-key="'+(notes[i-1]+1)+'" aria-label="검은건반 '+i+'" style="left:'+i*12.5+'%"></button>').join('')+'</div>'
 }
 function faSolTurn(){return lesson===13&&phase===1}
-function turnLine(){return faSolTurn()&&index===0?'파 건반을 찾아 눌러 줘.':instructions[lesson][phase][step]}
+function turnLine(){return faSolTurn()&&index===0?'파를 먼저 눌러 봐!':instructions[lesson][phase][step]}
 function updatePrompt(){
  const span=$('.turn-line')
- if(span)span.textContent=faSolTurn()&&index===0?'파를 먼저 눌러 봐!':turnLine()
+ if(span)span.textContent=turnLine()
 }
 function draw(){
  clear();index=0;const t=task(),guide=phase<2
@@ -194,7 +197,7 @@ function answer(value){
  index++;if(index===t.answer.length){win();return}if(phase<2)guideKey();if(faSolTurn()){updatePrompt();message('파를 찾았어!');gameSpeech([turnLine()]);return}message(index+'번째 소리까지 이었어!')
 }
 function guideKey(){app.querySelectorAll('.white').forEach(b=>b.classList.toggle('lit',+b.dataset.key===task().answer[index]))}
-function win(){locked=true;timing=false;const t=task();const value=t.answer.at(-1);message((t.type==='staff'?staffName(value):t.type==='choice'?value:pitchName(value))+' · '+course(lesson).idea);gameSpeech(['그래, 잘했어!'],()=>{step++;if(step===tasks[lesson][phase].length){step=0;phase++}if(phase===3)finish();else if(phase===2&&!studioDone)studio();else draw()})}
+function win(){locked=true;timing=false;const t=task();const value=t.answer.at(-1);const board=$('.board');board.inert=true;message((t.type==='staff'?staffName(value):t.type==='choice'?value:pitchName(value))+' · '+course(lesson).idea);later(()=>gameSpeech(['그래, 잘했어!'],()=>{step++;if(step===tasks[lesson][phase].length){step=0;phase++}if(phase===3)finish();else if(phase===2&&!studioDone)studio();else draw()}),1050)}
 function startBeat(){if(timing||locked)return;quiet();index=0;holdStart=null;timing=true;disableKeys(false);clock=performance.now()+beat*2;message('준비 · 하나')
  for(let i=-2;i<=4;i++)later(()=>{if(!timing)return;tone(i===0?90:83,.065,.09,false,true);message(i<0?'준비 · '+(i===-2?'하나':'둘'):'박 · '+(i%4+1))},(i+2)*beat)
  later(()=>{if(timing&&!locked)failRhythm()},7*beat)
@@ -209,7 +212,7 @@ function rhythmUp(){
  if(!timing||holdStart===null)return
  const beats=(performance.now()-holdStart)/beat,target=task().phrase&&index<2?1:2;holdStart=null
  if(beats<target-.48||beats>target+.42){failRhythm();return}
- if(++index===task().answer.length)win()
+ if(++index===task().answer.length)win();else if(phase<2)guideKey()
 }
 function finish(){clear();let ids=completed();if(!ids.includes(lesson))ids.push(lesson);try{localStorage.setItem('samipang-month2-v1',JSON.stringify(ids))}catch{}
  app.innerHTML=frame()+'<section class="menu finish"><img src="assets/sami.webp" alt="삼이"><h1>'+ (lesson===24?'두 번째 달 연주를 마쳤어!':'혼자서 해냈어!')+'</h1><p>'+lesson+'차시 · '+lessons[lesson].title+'</p><button class="primary" id="next">'+(lesson===24?'차시 목록으로':'다음 차시로 가자!')+'</button></section>';home();const next=$('#next');next.disabled=true
@@ -287,6 +290,7 @@ function studio(){
  clear();const at=scene,c=course(lesson),[mode,title]=stations[station],limit=counts[lesson][station]
  let {notes,lengths}=practiceRound(lesson,station,round)
  let expected=[],durations=[],cursor=0,active=false,composing=false,parcel=false,heldFor=0,busy=false
+ let pickup=null
  const guide=mode==='follow'||mode==='post'
  const primary={follow:c.staff?3:c.rhythm?5:0,post:c.staff?4:1,missing:c.staff?10:2,make:6,echo:7}[mode]
  const intro=workshopLines[primary]
@@ -339,7 +343,9 @@ function studio(){
    parcel=false
    $('.pieces').innerHTML='<button class="letter action-cue" draggable="true">✉　'+labelAt(c,v,durations[cursor])+'</button>'
    const letter=$('.letter')
-   function take(){if(!active)return;parcel=true;cueAt(c,v,true);$('.direction').textContent=labelAt(c,v,durations[cursor])+' 자리에 편지를 놓아 줘.';letter.classList.remove('action-cue');letter.classList.add('carried');message('같은 자리에 놓아 봐.')}
+   function take(){if(!active||parcel)return;parcel=true;cueAt(c,v,true);$('.direction').textContent=labelAt(c,v,durations[cursor])+' 자리에 편지를 놓아 줘.';letter.classList.remove('action-cue');letter.classList.add('carried');message('같은 자리에 놓아 봐.')
+    if(round===0&&cursor===0){pickup=speak('편지를 집었어! 이제 빛나는 자리에 놓아 줘.');$('.again').disabled=true}
+   }
    letter.onclick=take
    letter.onpointerdown=e=>{if(!active)return;take();letter.setPointerCapture(e.pointerId)}
    letter.onpointerup=e=>{const dst=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-key],[data-pos]');if(dst&&$('.instrument').contains(dst))deliver(Number(dst.dataset.key??dst.dataset.pos))}
@@ -353,31 +359,44 @@ function studio(){
   const instruction=composing?'마음에 드는 자리 네 곳을 눌러 봐!':mode==='missing'?'물음표 자리 하나를 찾아 눌러 봐!':mode==='echo'||mode==='make'?'기억한 순서대로 눌러 봐!':'이제 네 차례야!'
   $('.direction').textContent=instruction
   if(!composing&&round===0){await narrate(['이제 네 차례야!']);if(!current())return}
+  $('.direction').textContent=instruction
   active=true;$('.studio').dataset.state=composing?'compose':'respond'
   if(composing){strip([0,0,0,0],false);message('마음에 드는 자리 네 곳을 골라 봐.');c.pool.forEach(v=>cueAt(c,v,true));return}
   if(mode==='missing'){strip(notes,true);$('.pieces').lastElementChild.textContent='?'}else strip(expected,mode==='follow')
   message(mode==='missing'?'마지막 자리 하나를 찾아 봐.':'이제 네 차례야!');target()
  }
- function accept(v,duration){
+ async function retry(line){
+  active=false;$('.again').disabled=true
+  await wait(850);if(!current())return
+  await speak(line);if(!current())return
+  active=true;$('.again').disabled=false
+  if(mode==='post'&&parcel){
+   cueAt(c,expected[cursor],true)
+   $('.direction').textContent=labelAt(c,expected[cursor],durations[cursor])+' 자리에 편지를 놓아 줘.'
+  }else if(composing){$('.direction').textContent='마음에 드는 자리 네 곳을 눌러 봐!'}
+  else target()
+ }
+ async function accept(v,duration){
   if(!active||busy||!current())return
   if(mode==='post'&&!parcel){message('편지를 먼저 집어 봐.');return}
+  if(pickup){active=false;await pickup;if(!current())return;pickup=null;active=true;$('.again').disabled=false}
   if(!composing)displayAt(c,v,durations[cursor]||1,false)
   if(composing){
-   if(!c.pool.includes(v)){message('빛나는 자리에서 골라 봐.');return}
+   if(!c.pool.includes(v)){message('빛나는 자리에서 골라 봐.');retry('빛나는 자리에서 다시 골라 봐.');return}
    notes.push(v);lengths.push(c.rhythm&&duration>beat*1.42?2:1);displayAt(c,v,lengths.at(-1),false)
    $('.pieces').children[notes.length-1].textContent=labelAt(c,v,lengths.at(-1))
    if(notes.length===4){$('.studio').dataset.state='demo';active=false;composing=false;expected=[...notes];durations=[...lengths];reproduce()}
    return
   }
-  if(v!==expected[cursor]){message(labelAt(c,v,durations[cursor])+' · 다시 찾아 봐.');target();return}
-  if(c.rhythm&&mode!=='post'&&Math.abs(duration/beat-durations[cursor])>.54){message('누르고 있는 길이도 맞춰 봐. '+labelAt(c,v,durations[cursor]));return}
+  if(v!==expected[cursor]){message(labelAt(c,v,durations[cursor])+' · 다시 찾아 봐.');retry(guide?'빛나는 자리에서 다시 골라 봐.':'다시 해 보자!');return}
+  if(c.rhythm&&mode!=='post'&&Math.abs(duration/beat-durations[cursor])>.54){message('누르고 있는 길이도 맞춰 봐. '+labelAt(c,v,durations[cursor]));retry('손을 떼는 순간도 들어 봐. 짧은 음은 한 박, 긴 음은 두 박이야.');return}
   const chip=mode==='missing'?$('.pieces').lastElementChild:$('.pieces').children[cursor];if(chip&&mode!=='post'){chip.textContent=labelAt(c,v,durations[cursor]);chip.classList.add('collected')}
   cursor++
   if(cursor===expected.length){active=false;payoff();return}
   message(labelAt(c,v,durations[cursor-1])+' · 다음 자리로!');target()
  }
- async function reproduce(){await speak(workshopLines[8]);if(!current())return;strip(notes,true);await playback(notes,lengths);arm()}
- function payoff(){
+ async function reproduce(){await wait(950);if(!current())return;await speak(workshopLines[8]);if(!current())return;strip(notes,true);await playback(notes,lengths);arm()}
+ async function payoff(){
   busy=true
   $('.studio').dataset.state='feedback'
   $('.tools').replaceChildren()
@@ -388,11 +407,15 @@ function studio(){
   strip(expected,true)
   message(c.idea)
   $('.direction').textContent=c.idea
+  if(round===limit-1){
+   await wait(1100);if(!current())return
+   await speak(lessons[lesson].recap);if(!current())return
+  }
   later(()=>{
    round++
    if(round===limit){station++;round=0}
    if(station===stations.length){studioDone=true;draw()}else studio()
-  },3000)
+  },round===limit-1?1900:3000)
  }
  function wire(){
   app.querySelectorAll('[data-key],[data-pos]').forEach(b=>{
@@ -402,12 +425,12 @@ function studio(){
    b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();deliver(v)}
   })
  }
- async function present(){
+ async function present(replayRequested=false){
   active=false
   if(!current())return
   $('.studio').dataset.state='demo'
   const replay=$('.again');replay.disabled=true
-  if(round===0)await speak(intro)
+  if(round===0||replayRequested)await speak(intro)
   if(!current())return
   if(mode==='make'){notes=[];lengths=[];composing=true;await arm();if(current())replay.disabled=false;return}
   $('.direction').textContent='삼이가 먼저 보여 줄게. 잘 보고 들어 봐!';strip(notes,true);await playback(notes,lengths)
@@ -416,7 +439,7 @@ function studio(){
   durations=mode==='missing'?[lengths.at(-1)]:[...lengths]
   await arm();if(current())replay.disabled=false
  }
- $('.tools').innerHTML='<button class="again">시범 다시 보기</button>';$('.again').onclick=()=>{if(!busy&&active)present()}
+ $('.tools').innerHTML='<button class="again">시범 다시 보기</button>';$('.again').onclick=()=>{if(!busy&&active&&!pickup)present(true)}
  wire();present()
 }
 function opening(){
