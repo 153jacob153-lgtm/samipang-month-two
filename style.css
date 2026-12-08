@@ -13,3 +13,16 @@ header button{color:#503b29;text-shadow:none}
 .studio-staff rect.lit{fill:#ffdc72;stroke:#a56214;stroke-width:1}
 .bubble .turn-status{display:block;margin-top:.2em;font-size:.76em;color:#28634e}
 .board[data-listening] .white.lit{background:#fff9ed;box-shadow:none;outline:0}
+
+.academy-wall{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(100%,190dvh);aspect-ratio:16/9;background:url(assets/bookbind-library.webp) center/100% 100% no-repeat;container-type:inline-size;pointer-events:none}
+.academy-sign,.academy-round{position:absolute;transform:translate(-50%,-50%)}
+.academy-sign{mix-blend-mode:multiply;left:51.9%;top:14.1%;display:flex;align-items:center;justify-content:center;gap:.2cqw;color:#482e1a;white-space:nowrap}
+.academy-sign img{width:6.8cqw;height:6.8cqw;object-fit:contain;mix-blend-mode:multiply}
+.academy-sign b{font:800 clamp(8px,1.9cqw,32px)/1.1 system-ui,sans-serif;letter-spacing:-.055em}
+.academy-round{left:91.5%;top:17.7%;width:13.6%;aspect-ratio:1;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.academy-round img{width:129%;max-width:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+
+#app:has(>.academy-wall){position:relative;isolation:isolate;padding-top:min(20vw,38dvh)}
+#app>.academy-wall{z-index:-1}
+.academy-wall+.menu{margin:0 auto}
+@media(max-height:520px){.academy-wall+.menu{padding:5px}.academy-wall+.menu .cards{margin-top:3px;gap:4px}.academy-wall+.menu .cards button{padding:4px}}
