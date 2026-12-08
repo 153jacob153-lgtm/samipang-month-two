@@ -34,17 +34,18 @@ let ctx, speech, timers=[],releases=new Set(),timing=false
 const beat=800
 const $=s=>app.querySelector(s)
 function later(fn,ms){const at=scene;timers.push(setTimeout(()=>{if(at===scene)fn()},ms))}
-let stopSpeech, narrationRun=0
+let stopSpeech, fadeLastNote, narrationRun=0
 function quiet(){
  narrationRun++
  stopSpeech?.()
  stopSpeech=null
  speech=null
 }
-function clear(){const video=$('video');if(video){video.onended=null;video.pause()}scene++;timers.forEach(clearTimeout);timers=[];quiet();releases.forEach(fn=>fn());releases.clear();playing=false;heard=false;locked=false;timing=false;holdStart=null}
+function clear(){const video=$('video');if(video){video.onended=null;video.pause()}fadeLastNote?.();scene++;timers.forEach(clearTimeout);timers=[];quiet();releases.forEach(fn=>fn());releases.clear();playing=false;heard=false;locked=false;timing=false;holdStart=null}
 function audio(){ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume().catch(()=>{});preparePiano(ctx).catch(()=>{})}
-function tone(midi,duration=.36,volume=.14,linger=false){
+function tone(midi,duration=.36,volume=.14,linger=false,metronome=false){
  audio()
+ if(!metronome)fadeLastNote?.()
  const sample=pianoSource(ctx,midi),source=sample||ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime
  if(!sample){source.type='triangle';source.frequency.value=440*2**((midi-69)/12)}
  source.connect(gain).connect(ctx.destination)
@@ -57,6 +58,17 @@ function tone(midi,duration=.36,volume=.14,linger=false){
   const releaseAt=linger?Math.max(t+.48,ctx.currentTime):ctx.currentTime
   gain.gain.setTargetAtTime(.0001,releaseAt,linger ? .16 : .045)
   source.stop(releaseAt+(linger ? .72 : .23));releases.delete(stop)
+ }
+ function fade(){
+  const now=ctx.currentTime
+  done=true;gain.gain.cancelScheduledValues(now)
+  gain.gain.setTargetAtTime(.0001,now,.007)
+  source.stop(now+.035);releases.delete(stop)
+ }
+ if(!metronome)fadeLastNote=fade
+ source.onended=()=>{
+  if(fadeLastNote===fade)fadeLastNote=null
+  source.disconnect();gain.disconnect();releases.delete(stop)
  }
  releases.add(stop);if(duration)setTimeout(stop,duration*1000);return stop
 }
@@ -184,7 +196,7 @@ function answer(value){
 function guideKey(){app.querySelectorAll('.white').forEach(b=>b.classList.toggle('lit',+b.dataset.key===task().answer[index]))}
 function win(){locked=true;timing=false;const t=task();const value=t.answer.at(-1);message((t.type==='staff'?staffName(value):t.type==='choice'?value:pitchName(value))+' · '+course(lesson).idea);gameSpeech(['그래, 잘했어!'],()=>{step++;if(step===tasks[lesson][phase].length){step=0;phase++}if(phase===3)finish();else if(phase===2&&!studioDone)studio();else draw()})}
 function startBeat(){if(timing||locked)return;quiet();index=0;holdStart=null;timing=true;disableKeys(false);clock=performance.now()+beat*2;message('준비 · 하나')
- for(let i=-2;i<=4;i++)later(()=>{if(!timing)return;tone(i===0?90:83,.065,.09);message(i<0?'준비 · '+(i===-2?'하나':'둘'):'박 · '+(i%4+1))},(i+2)*beat)
+ for(let i=-2;i<=4;i++)later(()=>{if(!timing)return;tone(i===0?90:83,.065,.09,false,true);message(i<0?'준비 · '+(i===-2?'하나':'둘'):'박 · '+(i%4+1))},(i+2)*beat)
  later(()=>{if(timing&&!locked)failRhythm()},7*beat)
 }
 function failRhythm(){if(!timing)return;releases.forEach(stop=>stop());timers.forEach(clearTimeout);timers=[];timing=false;holdStart=null;index=0;disableKeys(true);const retry='준비 박 듣고 시작 버튼을 다시 눌러 봐. 준비 소리 두 번 뒤에 시작해.';message(retry);gameSpeech([retry])}
@@ -349,7 +361,7 @@ function studio(){
  function accept(v,duration){
   if(!active||busy||!current())return
   if(mode==='post'&&!parcel){message('편지를 먼저 집어 봐.');return}
-  displayAt(c,v,durations[cursor]||1,false)
+  if(!composing)displayAt(c,v,durations[cursor]||1,false)
   if(composing){
    if(!c.pool.includes(v)){message('빛나는 자리에서 골라 봐.');return}
    notes.push(v);lengths.push(c.rhythm&&duration>beat*1.42?2:1);displayAt(c,v,lengths.at(-1),false)
@@ -365,16 +377,22 @@ function studio(){
   message(labelAt(c,v,durations[cursor-1])+' · 다음 자리로!');target()
  }
  async function reproduce(){await speak(workshopLines[8]);if(!current())return;strip(notes,true);await playback(notes,lengths);arm()}
- async function payoff(){
-  busy=true;$('.studio').dataset.state='feedback'
-  const last=expected.at(-1)
-  $('.identity').textContent=labelAt(c,last,durations.at(-1))
-  message(c.idea);$('.direction').textContent=c.idea
-  if(mode==='post'||mode==='follow'){strip(expected,true);await playback(expected,durations);if(!current())return;displayAt(c,last,durations.at(-1),false)}
-  if(round===limit-1)await speak(workshopLines[9])
-  if(!current())return
-  const next=document.createElement('button');next.className='primary action-cue';next.textContent='다음 놀이';$('.tools').replaceChildren(next)
-  next.onclick=()=>{if(++round===limit){station++;round=0}if(station===stations.length){studioDone=true;draw()}else studio()}
+ function payoff(){
+  busy=true
+  $('.studio').dataset.state='feedback'
+  $('.tools').replaceChildren()
+  $('.instrument').inert=true
+  app.querySelectorAll('.studio .lit').forEach(el=>el.classList.remove('lit'))
+  $('.ribbon').textContent='방금 찾은 순서'
+  $('.identity').textContent=labelAt(c,expected.at(-1),durations.at(-1))
+  strip(expected,true)
+  message(c.idea)
+  $('.direction').textContent=c.idea
+  later(()=>{
+   round++
+   if(round===limit){station++;round=0}
+   if(station===stations.length){studioDone=true;draw()}else studio()
+  },3000)
  }
  function wire(){
   app.querySelectorAll('[data-key],[data-pos]').forEach(b=>{
