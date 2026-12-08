@@ -6,3 +6,10 @@ header button{color:#503b29;text-shadow:none}
 .opening{height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto;align-content:center;background:#35291e}
 .opening video{width:100%;height:100%;object-fit:contain}
 .opening>div{text-align:center;padding:.5rem}
+
+/* 누른 음과 다음에 누를 곳을 다른 색으로 표시한다. */
+.keys .white.chosen:not(.lit):not(.depressed){background:#e1f2e9;color:#254e45}
+.board[data-listening] .lit{animation:none}
+.studio-staff rect.lit{fill:#ffdc72;stroke:#a56214;stroke-width:1}
+.bubble .turn-status{display:block;margin-top:.2em;font-size:.76em;color:#28634e}
+.board[data-listening] .white.lit{background:#fff9ed;box-shadow:none;outline:0}
