@@ -1,4 +1,6 @@
-const {lessons,voice,instructions}=await (await fetch('lessons.json?v=voice-dec8')).json()
+import {course,counts,stations,practiceRound} from './workshop.js'
+import {preparePiano,pianoSource,pitchName} from './piano.js'
+const {lessons,voice,instructions,workshopLines}=await (await fetch('lessons.json?v=studio1')).json()
 const app=document.querySelector('#app')
 const names=['도','레','미','파','솔','라','시','높은 도']
 const pitches=[60,62,64,65,67,69,71,72], leftPitches=[53,55,57,59,60,62,64,65]
@@ -40,27 +42,33 @@ function quiet(){
  speech=null
 }
 function clear(){scene++;timers.forEach(clearTimeout);timers=[];quiet();releases.forEach(fn=>fn());releases.clear();playing=false;heard=false;locked=false;timing=false;holdStart=null}
-function audio(){ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume().catch(()=>{})}
+function audio(){ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume().catch(()=>{});preparePiano(ctx).catch(()=>{})}
 function tone(midi,duration=.36,volume=.14){
- audio();const osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime
- osc.type='triangle';osc.frequency.value=440*Math.pow(2,(midi-69)/12)
- osc.connect(gain).connect(ctx.destination);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(volume,t+.012);gain.gain.exponentialRampToValueAtTime(volume*.48,t+.17);osc.start()
+ audio()
+ const sample=pianoSource(ctx,midi),source=sample||ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime
+ if(!sample){source.type='triangle';source.frequency.value=440*2**((midi-69)/12)}
+ source.connect(gain).connect(ctx.destination)
+ gain.gain.value=sample?Math.min(1,volume*5):volume
+ source.start()
  let done=false
- function stop(){if(done)return;done=true;const now=ctx.currentTime;gain.gain.cancelScheduledValues(now);gain.gain.setTargetAtTime(.0001,now,.025);osc.stop(now+.16);releases.delete(stop)}
+ function stop(){if(done)return;done=true;gain.gain.setTargetAtTime(.0001,ctx.currentTime,.045);source.stop(ctx.currentTime+.23);releases.delete(stop)}
  releases.add(stop);if(duration)setTimeout(stop,duration*1000);return stop
 }
 async function narrate(lines){
  quiet()
  const run=narrationRun
  for(const line of lines){
-  const clip=new Audio(voice[line].src)
+  const clip=new Audio(voice[line].src+'?v=month2-dec08')
+  clip.preload='auto'
+  const portrait=$('.speech img')
+  if(portrait){portrait.src='assets/'+voice[line].role+'.webp';portrait.alt=({ilo:'일오',sami:'삼이',sella:'셀라'})[voice[line].role]}
   speech=clip
   const ended=await new Promise(resolve=>{
    const settle=ok=>{clip.onended=null;clip.onerror=null;resolve(ok)}
-   stopSpeech=()=>{clip.pause();settle(false)}
    clip.onended=()=>setTimeout(()=>settle(true),160)
    clip.onerror=()=>settle(false)
-   clip.play().catch(()=>settle(false))
+   const lead=setTimeout(()=>{if(run===narrationRun)clip.play().catch(()=>settle(false))},220)
+   stopSpeech=()=>{clearTimeout(lead);clip.pause();settle(false)}
   })
   if(run!==narrationRun)return false
   stopSpeech=null
@@ -94,7 +102,7 @@ function menu(){
 function frame(){return '<header><button id="home">차시 목록</button><strong>'+lesson+'차시 · '+lessons[lesson].title+'</strong></header>'}
 function home(){ $('#home').onclick=menu }
 function movie(n){
- clear();audio();lesson=n;phase=0;step=0;app.style.setProperty('--room','url(assets/'+lessons[n].room+'.webp)')
+ clear();audio();lesson=n;station=0;round=0;studioDone=false;phase=0;step=0;app.style.setProperty('--room','url(assets/'+lessons[n].room+'.webp)')
  app.innerHTML=frame()+'<section class="movie"><video controls playsinline preload="auto" src="films/'+n+'.mp4"></video><button id="begin">교육 게임 시작</button></section>';home()
  const v=$('video');v.onended=draw;v.play().catch(()=>{});$('#begin').onclick=draw
 }
@@ -120,14 +128,14 @@ function draw(){
  const role=voice[line].role
  app.innerHTML=frame()+'<section class="speech"><img src="assets/'+role+'.webp" alt=""><div class="bubble"><small>'+['지난 시간 복습','함께 해 보자','이제 혼자 해 보자'][phase]+'</small>'+line+'</div></section><section class="board"><div class="visual"></div><div class="tools"></div><div class="input"></div><p class="msg" aria-live="polite"></p></section>';home()
  if(t.score||t.type==='staff'||t.phrase)$('.visual').innerHTML=staffSvg(t.phrase?{...t,score:[-2,-1,0]}:t,guide)
- if(t.card)$('.visual').innerHTML='<strong>'+t.card+'</strong>'
+ if(t.card)$('.visual').innerHTML=(guide?handArt('left'):'')+'<strong>'+t.card+'</strong>'
  if(t.type==='rhythm'&&!t.phrase)$('.visual').innerHTML='<strong>𝅗𝅥　𝅗𝅥</strong>'
  if(t.type==='keys'||t.type==='rhythm'){$('.input').style.width='100%';$('.input').innerHTML=keyHtml(t,guide);bindKeys(t)}
  if(t.type==='choice'){$('.input').innerHTML='<div class="choices">'+t.options.map(v=>'<button data-choice="'+v+'" class="'+(guide&&v===t.answer[0]?'lit':'')+'">'+v+'</button>').join('')+'</div>';app.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>answer(b.dataset.choice))}
  app.querySelectorAll('[data-pos]').forEach(b=>{b.onclick=()=>answer(+b.dataset.pos);b.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();answer(+b.dataset.pos)}}})
  function tool(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;$('.tools').append(b);return b}
- if(t.echo){tool('▶ 소리 듣기',echo);disableKeys(true)}
- if(t.type==='rhythm'){tool('▶ 준비 박 듣고 시작',startBeat);disableKeys(true)}
+ if(t.echo){tool('▶ 소리 듣기',echo).classList.add('action-cue');disableKeys(true)}
+ if(t.type==='rhythm'){tool('▶ 준비 박 듣고 시작',startBeat).classList.add('action-cue');disableKeys(true)}
  if(t.cue){tool('♪ 음 다시 듣기',()=>{quiet();tone(t.cue)})}
  const cue=()=>{if(t.cue&&!locked)tone(t.cue)}
  tool('다시 설명 듣기',()=>{if(!playing&&!timing&&!locked)gameSpeech([line],cue)})
@@ -137,9 +145,12 @@ function draw(){
 function bindKeys(t){
  app.querySelectorAll('[data-key]').forEach(b=>{
  const p=+b.dataset.key
- if(t.type!=='rhythm'){b.onclick=()=>{if(locked||playing||t.echo&&!heard)return;tone(p);answer(p)};return}
+ if(t.type!=='rhythm'){
+  touchKey(b,()=>{if(locked||playing||t.echo&&!heard)return false;showKey(b);return true},()=>answer(p))
+  return
+ }
  let release
- function press(){if(release&&!releases.has(release))release=null;if(locked||!timing||release)return;release=tone(p,0);rhythmDown(p);if(!timing){release();release=null}}
+ function press(){if(release&&!releases.has(release))release=null;if(locked||!timing||release)return;showKey(b);release=tone(p,0);rhythmDown(p);if(!timing){release();release=null}}
  function lift(){if(!release)return;release();release=null;rhythmUp()}
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press()};b.onpointerup=lift;b.onpointercancel=()=>{if(timing)failRhythm();lift()}
  b.onkeydown=e=>{if(!e.repeat&&[' ','Enter'].includes(e.key)){e.preventDefault();press()}};b.onkeyup=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();lift()}}
@@ -152,11 +163,11 @@ async function echo(){if(playing||locked)return;index=0;playing=true;heard=false
  message('귀를 기울여 봐.');later(()=>{app.querySelectorAll('.lit').forEach(b=>b.classList.remove('lit'));message('이제 네 차례야!');gameSpeech(['이제 네 차례야!'],()=>{playing=false;heard=true;disableKeys(false)})},seq.length*600)
 }
 function answer(value){
- if(locked)return;const t=task();if(value!==t.answer[index]){index=0;const retry=t.echo?'소리 듣기 버튼을 다시 누르고, 다 들으면 연주해 봐.':'다시 한번 생각하고 처음부터 해 보자.';message(retry);if(t.echo){heard=false;disableKeys(true)}else if(phase<2)guideKey();gameSpeech([retry]);return}
+ if(locked)return;const t=task();if(t.type==='staff')markStaff(value);if(t.type==='choice')$('.visual').dataset.picked=value;if(value!==t.answer[index]){index=0;const retry=t.echo?'소리 듣기 버튼을 다시 누르고, 다 들으면 연주해 봐.':'다시 한번 생각하고 처음부터 해 보자.';message(retry);if(t.echo){heard=false;disableKeys(true)}else if(phase<2)guideKey();gameSpeech([retry]);return}
  index++;if(index===t.answer.length){win();return}if(phase<2)guideKey();message(index+'번째 소리까지 이었어!')
 }
 function guideKey(){app.querySelectorAll('.white').forEach(b=>b.classList.toggle('lit',+b.dataset.key===task().answer[index]))}
-function win(){locked=true;timing=false;message('잘했어!');gameSpeech(['그래, 잘했어!'],()=>{step++;if(step===tasks[lesson][phase].length){step=0;phase++}if(phase===3)finish();else draw()})}
+function win(){locked=true;timing=false;const t=task();const value=t.answer.at(-1);message((t.type==='staff'?staffName(value):t.type==='choice'?value:pitchName(value))+' · '+course(lesson).idea);gameSpeech(['그래, 잘했어!'],()=>{step++;if(step===tasks[lesson][phase].length){step=0;phase++}if(phase===3)finish();else if(phase===2&&!studioDone)studio();else draw()})}
 function startBeat(){if(timing||locked)return;quiet();index=0;holdStart=null;timing=true;disableKeys(false);clock=performance.now()+beat*2;message('준비 · 하나')
  for(let i=-2;i<=4;i++)later(()=>{if(!timing)return;tone(i===0?90:83,.065,.09);message(i<0?'준비 · '+(i===-2?'하나':'둘'):'박 · '+(i%4+1))},(i+2)*beat)
  later(()=>{if(timing&&!locked)failRhythm()},7*beat)
@@ -177,4 +188,198 @@ function finish(){clear();let ids=completed();if(!ids.includes(lesson))ids.push(
  app.innerHTML=frame()+'<section class="menu finish"><img src="assets/sami.webp" alt="삼이"><h1>'+ (lesson===24?'두 번째 달 연주를 마쳤어!':'혼자서 해냈어!')+'</h1><p>'+lesson+'차시 · '+lessons[lesson].title+'</p><button class="primary" id="next">'+(lesson===24?'차시 목록으로':'다음 차시로 가자!')+'</button></section>';home();const next=$('#next');next.disabled=true
  narrate(['친구야, 오늘도 정말 잘했어!',lesson===24?'두 번째 달 연주를 마쳤어! 아래 버튼을 누르면 차시 목록으로 돌아가.':'다음 차시로 가자! 아래 버튼을 눌러 봐.']).then(()=>{next.disabled=false});next.onclick=()=>lesson===24?menu():movie(lesson+1)
 }
-menu()
+
+function handArt(hand){const points=[[40,177],[122,69],[198,35],[276,66],[348,115]],outline='M140 350L137 297C110 278 97 262 82 245L22 201C4 183 12 162 29 155C46 149 61 164 73 178L105 213C110 216 115 214 113 203L100 79C97 58 107 45 121 44C136 43 144 55 146 74L158 169C158 174 165 173 165 166L174 35C176 16 187 8 200 10C215 12 221 24 220 42L216 166C216 172 224 173 225 166L255 64C259 47 270 40 281 45C293 50 296 63 292 79L275 190C273 199 282 201 286 191L323 110C331 90 345 85 358 92C372 99 376 113 367 133L325 239C314 267 297 288 278 303L276 350Z';return `<svg class="lg-hand lg-hand-${hand}" viewBox="0 -30 400 370" role="img" aria-label="${hand==='left'?'왼손':'오른손'} 엄지 1부터 새끼손가락 5"><g transform="${hand==='left'?'translate(400 0) scale(-1 1)':''}"><path d="${outline}" fill="#f8d0b2" stroke="#b7866e" stroke-width="3"/></g>${points.map(([x,y],i)=>`<g data-lg-finger="${i+1}"><circle cx="${hand==='left'?400-x:x}" cy="${y-25}" r="23" fill="${['#ed8291','#efba50','#74baa0','#77b4db','#ae96d6'][i]}" stroke="white" stroke-width="3"/><text x="${hand==='left'?400-x:x}" y="${y-17}" text-anchor="middle" font-size="25" font-weight="bold" fill="#26364c">${i+1}</text></g>`).join('')}</svg>`;}
+let station=0,round=0,studioDone=false
+const staffName=p=>ord[Math.floor(p/2)]+(p%2?' 칸':' 줄')
+function showKey(b){
+ const board=b.closest('.keys');if(!board)return
+ board.querySelectorAll('.chosen').forEach(el=>{el.classList.remove('chosen');if(el.dataset.rest!==undefined)el.textContent=el.dataset.rest})
+ b.dataset.rest??=b.textContent
+ b.textContent=pitchName(+b.dataset.key)
+ b.classList.add('chosen')
+}
+function touchKey(b,onPress,onRelease){
+ let stop=null,start=0
+ const down=()=>{if(stop||b.disabled||b.closest('[inert]')||onPress()===false)return;start=performance.now();stop=tone(+b.dataset.key,0);b.classList.add('depressed')}
+ const up=(cancel=false)=>{if(!stop)return;stop();stop=null;b.classList.remove('depressed');if(!cancel)onRelease(performance.now()-start)}
+ b.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);down()}
+ b.onpointerup=()=>up();b.onpointercancel=()=>up(true);b.onlostpointercapture=()=>up(true)
+ b.onkeydown=e=>{if(!e.repeat&&[' ','Enter'].includes(e.key)){e.preventDefault();down()}}
+ b.onkeyup=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();up()}}
+ b.onclick=e=>{if(e.detail===0&&!stop&&e.pointerType!==''){down();up()}}
+}
+function markStaff(pos){
+ const svg=$('.staff');if(!svg)return
+ svg.querySelector('.placement')?.remove()
+ const node=document.createElementNS('http://www.w3.org/2000/svg','g');node.classList.add('placement');node.setAttribute('pointer-events','none')
+ node.innerHTML='<ellipse cx="220" cy="'+(105-pos*8)+'" rx="9" ry="6" fill="#355b4f"/><text x="265" y="'+(109-pos*8)+'" class="place-name">'+staffName(pos)+'</text>';svg.append(node)
+}
+function playableStaff(c){
+ const x=42+round%3*9
+ let svg='<svg class="staff studio-staff" viewBox="0 0 360 146" aria-label="아래부터 다섯 줄과 네 칸">'
+ for(let i=0;i<5;i++)svg+='<path d="M'+x+' '+(105-i*16)+' H337" stroke="#755a43" stroke-width="2"/>'
+ if(c.clef)svg+='<text x="'+x+'" y="89" font-size="64">&#xE050;</text>'
+ for(const p of c.pool)svg+='<rect data-pos="'+p+'" tabindex="0" role="button" aria-label="'+staffName(p)+'" x="'+(x+18)+'" y="'+(105-p*8-(c.pool.length>5?4:8))+'" width="263" height="'+(c.pool.length>5?8:16)+'" fill="transparent"/>'
+ return svg+'</svg>'
+}
+function studioKeyboard(c){
+ const shifted=c.anchor&&round%2
+ const t={answer:[],left:c.hand==='left'}
+ if(!shifted)return keyHtml(t,false)
+ const ns=[55,57,59,60,62,64,65,67,69,71,72]
+ return '<div class="keys shifted">'+ns.map(p=>'<button class="white" data-key="'+p+'" aria-label="'+pitchName(p)+' 건반"></button>').join('')+ns.slice(0,-1).map((p,i)=>ns[i+1]-p===2?'<button class="black" data-key="'+(p+1)+'" aria-label="'+pitchName(p+1)+' 건반" style="left:'+((i+1)/ns.length*100)+'%"></button>':'').join('')+'</div>'
+}
+const fingerNames=['엄지','검지','중지','약지','새끼']
+function labelAt(c,v,len){
+ if(c.staff)return staffName(v)+(c.clef&&v===2?' · 솔':'')
+ let name=pitchName(v)
+ if(c.hand){const i=c.hand==='left'?4-c.pool.indexOf(v):c.pool.indexOf(v);if(i>=0&&i<5)name+=' · '+fingerNames[i]+' '+(i+1)+'번'}
+ if(c.rhythm)name+=' · '+(len===2?'2분음표 두 박':'4분음표 한 박')
+ return name
+}
+function cueAt(c,v,on){
+ const el=app.querySelector(c.staff?'[data-pos="'+v+'"]':'[data-key="'+v+'"]')
+ el?.classList.toggle('lit',on)
+}
+function displayAt(c,v,len,demonstrating){
+ const target=app.querySelector(c.staff?'[data-pos="'+v+'"]':'[data-key="'+v+'"]')
+ if(c.staff)markStaff(v);else if(target)showKey(target)
+ if(c.hand){
+  const number=c.hand==='left'?5-c.pool.indexOf(v):1+c.pool.indexOf(v)
+  app.querySelectorAll('[data-lg-finger]').forEach(el=>el.classList.toggle('current',+el.dataset.lgFinger===number))
+ }
+ $('.identity').textContent=labelAt(c,v,len)
+ if(demonstrating&&!c.staff)tone(v,len*.67)
+ if(c.staff&&c.clef)tone([64,65,67,69,71,72,74,76,77][v],.55)
+ if(demonstrating&&target&&!c.staff){
+  const hopper=$('.hopper');if(hopper)hopper.style.left=(target.offsetLeft+target.offsetWidth/2)+'px'
+ }
+}
+function studio(){
+ clear();const at=scene,c=course(lesson),[mode,title]=stations[station],limit=counts[lesson][station]
+ let {notes,lengths}=practiceRound(lesson,station,round)
+ let expected=[],durations=[],cursor=0,active=false,composing=false,parcel=false,heldFor=0,busy=false
+ const guide=mode==='follow'||mode==='post'
+ const primary={follow:c.staff?3:c.rhythm?5:0,post:c.staff?4:1,missing:c.staff?10:2,make:6,echo:7}[mode]
+ const intro=workshopLines[primary]
+ app.innerHTML=frame()+'<section class="speech"><img src="assets/'+voice[intro].role+'.webp" alt=""><div class="bubble"><small>'+title+' · '+(round+1)+' / '+limit+'</small><span class="direction"></span></div></section><section class="board studio"><div class="ribbon"></div><div class="model"></div><div class="pieces"></div><div class="instrument"></div><strong class="identity" aria-live="polite"></strong><p class="msg" aria-live="polite"></p><div class="tools"></div></section>';home()
+ $('.direction').textContent=intro
+ $('.ribbon').textContent=['시범 따라 하기','편지 배달','빈자리 찾기','만들고 다시 연주','기억 연주'][station]
+ $('.instrument').innerHTML=c.staff?playableStaff(c):studioKeyboard(c)
+ if(c.hand)$('.model').innerHTML=handArt(c.hand)
+ if(!c.staff){const hopper=document.createElement('img');hopper.src='assets/sami.webp';hopper.alt='';hopper.className='hopper';$('.keys').append(hopper)}
+ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+ const current=()=>scene===at
+ function strip(seq,shown){
+  $('.pieces').innerHTML=''
+  seq.forEach((v,i)=>{const span=document.createElement('span');span.className='chip';span.textContent=shown?labelAt(c,v,lengths[i]):'♪';$('.pieces').append(span)})
+ }
+ function clearMarks(){
+  app.querySelectorAll('.lit,.chosen,.current').forEach(el=>{el.classList.remove('lit','chosen','current');if(el.dataset.rest!==undefined)el.textContent=el.dataset.rest})
+  $('.placement')?.remove();$('.identity').textContent='';$('.hopper')?.classList.remove('visible')
+ }
+ async function speak(line){
+  if(!current())return
+  $('.direction').textContent=line
+  await narrate([line])
+ }
+ async function playback(seq,lens){
+  active=false
+  $('.hopper')?.classList.add('visible')
+  for(let i=0;i<seq.length;i++){
+   if(!current())return
+   const dur=lens[i]||1
+   displayAt(c,seq[i],dur,true);$('.pieces .chip:nth-child('+(i+1)+')')?.classList.add('sounding')
+   await wait(c.rhythm?dur*beat:850)
+   if(!current())return
+   $('.sounding')?.classList.remove('sounding')
+  }
+  if(current())clearMarks()
+ }
+ function target(){
+  if(!current())return
+  const v=expected[cursor];app.querySelectorAll('.lit').forEach(el=>el.classList.remove('lit'))
+  if(guide&&!composing&&v!==undefined)cueAt(c,v,true)
+  if(c.score&&!composing){$('.model').innerHTML=staffSvg({score:[({60:-2,62:-1,64:0})[v]],reference:true,phrase:durations[cursor]===2},false)
+   if(durations[cursor]===2)$('.model ellipse')?.setAttribute('fill','#fff8e9')}
+  if(mode==='post'){
+   parcel=false
+   $('.pieces').innerHTML='<button class="letter action-cue" draggable="true">✉　'+labelAt(c,v,durations[cursor])+'</button>'
+   const letter=$('.letter')
+   function take(){if(!active)return;parcel=true;letter.classList.remove('action-cue');letter.classList.add('carried');message('같은 자리에 놓아 봐.')}
+   letter.onclick=take
+   letter.onpointerdown=e=>{if(!active)return;take();letter.setPointerCapture(e.pointerId)}
+   letter.onpointerup=e=>{const dst=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-key],[data-pos]');if(dst&&$('.instrument').contains(dst))deliver(Number(dst.dataset.key??dst.dataset.pos))}
+   letter.ondragstart=e=>{take();e.dataTransfer.setData('text/plain','letter')}
+  }
+ }
+ function deliver(v){if(active&&parcel){if(!c.staff)tone(v,.4);accept(v,0)}}
+ function arm(){
+  if(!current())return
+  clearMarks();cursor=0;active=true;$('.studio').dataset.state=composing?'compose':'respond'
+  if(composing){strip([0,0,0,0],false);message('마음에 드는 자리 네 곳을 골라 봐.');c.pool.forEach(v=>cueAt(c,v,true));return}
+  strip(expected,mode==='follow');message(mode==='missing'?'마지막 자리 하나를 찾아 봐.':'이제 네 차례야!');target()
+ }
+ function accept(v,duration){
+  if(!active||busy||!current())return
+  if(mode==='post'&&!parcel){message('편지를 먼저 집어 봐.');return}
+  displayAt(c,v,durations[cursor]||1,false)
+  if(composing){
+   if(!c.pool.includes(v)){message('빛나는 자리에서 골라 봐.');return}
+   notes.push(v);lengths.push(c.rhythm&&duration>beat*1.42?2:1);displayAt(c,v,lengths.at(-1),false)
+   $('.pieces').children[notes.length-1].textContent=labelAt(c,v,lengths.at(-1))
+   if(notes.length===4){$('.studio').dataset.state='demo';active=false;composing=false;expected=[...notes];durations=[...lengths];reproduce()}
+   return
+  }
+  if(v!==expected[cursor]){message(labelAt(c,v,durations[cursor])+' · 다시 찾아 봐.');target();return}
+  if(c.rhythm&&mode!=='post'&&Math.abs(duration/beat-durations[cursor])>.54){message('누르고 있는 길이도 맞춰 봐. '+labelAt(c,v,durations[cursor]));return}
+  const chip=$('.pieces').children[cursor];if(chip&&mode!=='post'){chip.textContent=labelAt(c,v,durations[cursor]);chip.classList.add('collected')}
+  cursor++
+  if(cursor===expected.length){active=false;payoff();return}
+  message(labelAt(c,v,durations[cursor-1])+' · 다음 자리로!');target()
+ }
+ async function reproduce(){await speak(workshopLines[8]);if(!current())return;strip(notes,true);await playback(notes,lengths);arm()}
+ async function payoff(){
+  busy=true;$('.studio').dataset.state='feedback'
+  const last=expected.at(-1)
+  $('.identity').textContent=labelAt(c,last,durations.at(-1))
+  message(c.idea);$('.direction').textContent=c.idea
+  if(mode==='post'||mode==='follow'){strip(expected,true);await playback(expected,durations);if(!current())return;displayAt(c,last,durations.at(-1),false)}
+  if(round===limit-1)await speak(workshopLines[9])
+  if(!current())return
+  const next=document.createElement('button');next.className='primary action-cue';next.textContent='다음 놀이';$('.tools').replaceChildren(next)
+  next.onclick=()=>{if(++round===limit){station++;round=0}if(station===stations.length){studioDone=true;draw()}else studio()}
+ }
+ function wire(){
+  app.querySelectorAll('[data-key],[data-pos]').forEach(b=>{
+   const v=+(b.dataset.key??b.dataset.pos)
+   if(c.staff){b.onclick=()=>accept(v,0);b.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();accept(v,0)}}}
+   else touchKey(b,()=>{if(!active||busy||mode==='post'&&!parcel)return false;showKey(b);return true},ms=>accept(v,ms))
+   b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();deliver(v)}
+  })
+ }
+ async function present(){
+  active=false
+  if(!current())return
+  $('.studio').dataset.state='demo'
+  const replay=$('.again');replay.disabled=true
+  if(round===0)await speak(intro)
+  if(!current())return
+  if(mode==='make'){notes=[];lengths=[];composing=true;arm();replay.disabled=false;return}
+  strip(notes,true);await playback(notes,lengths)
+  if(!current())return
+  expected=mode==='missing'?[notes.at(-1)]:[...notes]
+  durations=mode==='missing'?[lengths.at(-1)]:[...lengths]
+  arm();replay.disabled=false
+ }
+ $('.tools').innerHTML='<button class="again">시범 다시 보기</button>';$('.again').onclick=()=>{if(!busy&&active)present()}
+ wire();present()
+}
+function opening(){
+ app.innerHTML='<section class="movie opening"><video playsinline preload="auto" aria-label="삼이팡 로고송" src="https://153jacob153-lgtm.github.io/samipang-month-one/assets/music-video/samipang-opening.mp4"></video><div><button id="song" hidden>소리 켜고 시작</button> <button id="skip">차시 선택으로</button></div></section>'
+ const v=$('video'), start=$('#song')
+ function play(){v.play().then(()=>{start.hidden=true}).catch(()=>{start.hidden=false})}
+ v.onended=menu;start.onclick=play;$('#skip').onclick=menu;play()
+}
+opening()
