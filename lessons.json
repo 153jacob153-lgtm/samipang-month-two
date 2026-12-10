@@ -666,6 +666,26 @@
     "손을 떼는 순간도 들어 봐. 짧은 음은 한 박, 긴 음은 두 박이야.": {
       "role": "sami",
       "src": "voice/action-4.mp3"
+    },
+    "한 번 더 해 보자!": {
+      "role": "sami",
+      "src": "voice/repeat-once.mp3"
+    },
+    "이번에는 편지 배달이야.": {
+      "role": "sella",
+      "src": "voice/post-intro.mp3"
+    },
+    "이번에는 마지막 자리가 비었어.": {
+      "role": "sella",
+      "src": "voice/missing-intro.mp3"
+    },
+    "빈자리에 들어갈 소리를 찾아 줘.": {
+      "role": "sella",
+      "src": "voice/missing-find.mp3"
+    },
+    "편지를 눌러 집고, 그림과 같은 자리에 놓아 줘.": {
+      "role": "sella",
+      "src": "voice/post-pick.mp3"
     }
   },
   "instructions": {

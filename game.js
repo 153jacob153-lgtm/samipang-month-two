@@ -1,6 +1,6 @@
 import {course,counts,stations,practiceRound} from './workshop.js?v=l13-short1'
 import {preparePiano,pianoSource,pitchName} from './piano.js'
-const {lessons,voice,instructions,workshopLines}=await (await fetch('lessons.json?v=voice-audit1')).json()
+const {lessons,voice,instructions,workshopLines}=await (await fetch('lessons.json?v=turns2')).json()
 const app=document.querySelector('#app')
 const names=['도','레','미','파','솔','라','시','높은 도']
 const pitches=[60,62,64,65,67,69,71,72], leftPitches=[53,55,57,59,60,62,64,65]
@@ -72,16 +72,26 @@ function tone(midi,duration=.36,volume=.14,linger=false,metronome=false){
  }
  releases.add(stop);if(duration)setTimeout(stop,duration*1000);return stop
 }
-async function narrate(lines){
+async function narrate(lines,caption){
  quiet()
  const run=narrationRun
  for(const line of lines){
   const clip=new Audio(voice[line].src+'?v=voice-audit1')
   clip.preload='auto'
   const subtitle=$('.turn-line,.direction')
-  if(subtitle)subtitle.textContent=line
+  if(subtitle)subtitle.textContent=caption??line
   const portrait=$('.speech img')
   if(portrait){portrait.src='assets/'+voice[line].role+'.webp';portrait.alt=({ilo:'일오',sami:'삼이',sella:'셀라'})[voice[line].role]}
+  if(lesson===13&&line===lessons[13].recap){
+   const sync=()=>{for(const [note,start,end] of [[65,3.07,3.59],[67,3.78,4.48]]){
+    const key=$('[data-key="'+note+'"]')
+    if(key){const lit=clip.currentTime>=start&&clip.currentTime<end;key.classList.toggle('recap-glow',lit);if(lit)key.textContent=pitchName(note)}
+   }}
+   const followVoice=()=>{if(speech!==clip||clip.paused||clip.ended)return;sync();requestAnimationFrame(followVoice)}
+   clip.addEventListener('playing',followVoice,{once:true})
+   clip.addEventListener('timeupdate',sync)
+   clip.addEventListener('ended',()=>app.querySelectorAll('.recap-glow').forEach(key=>key.classList.remove('recap-glow')))
+  }
   speech=clip
   const ended=await new Promise(resolve=>{
    const settle=ok=>{clip.onended=null;clip.onerror=null;resolve(ok)}
@@ -177,7 +187,7 @@ function draw(){
  const cue=()=>{if(t.cue&&!locked)tone(t.cue)}
  tool('다시 설명 듣기',()=>{if(!playing&&!timing&&!locked)gameSpeech([turnLine()],cue)})
  const intro=['지난 시간에 배운 걸 떠올려 보자.','이번에는 함께 해 보자.','이제 혼자 해 보자.'][phase]
- gameSpeech(step===0?[intro,line]:[line],cue)
+ gameSpeech(lesson===13&&phase===2?[lessons[13].recap,line]:step===0?[intro,line]:[line],cue)
 }
 function bindKeys(t){
  app.querySelectorAll('[data-key]').forEach(b=>{
@@ -221,9 +231,14 @@ function rhythmUp(){
  if(beats<target-.48||beats>target+.42){failRhythm();return}
  if(++index===task().answer.length)win();else if(phase<2)guideKey()
 }
+function worldEntry(){
+ clear()
+ app.innerHTML='<section class="menu finish"><img src="assets/sami.webp" alt="삼이"><h1>삼이팡월드</h1><button class="primary" id="school">음악 수업</button> <a href="https://153jacob153-lgtm.github.io/samipang-song-playground/">노래 놀이터</a></section>'
+ $('#school').onclick=menu
+}
 function finish(){clear();let ids=completed();if(!ids.includes(lesson))ids.push(lesson);try{localStorage.setItem('samipang-month2-v1',JSON.stringify(ids))}catch{}
- app.innerHTML=frame()+'<section class="menu finish"><img src="assets/sami.webp" alt="삼이"><h1>'+ (lesson===24?'두 번째 달 연주를 마쳤어!':'혼자서 해냈어!')+'</h1><p>'+lesson+'차시 · '+lessons[lesson].title+'</p><button class="primary" id="next">'+(lesson===24?'차시 목록으로':'다음 차시로 가자!')+'</button></section>';home();const next=$('#next');next.disabled=true
- narrate(['친구야, 오늘도 정말 잘했어!',lesson===24?'두 번째 달 연주를 마쳤어! 아래 버튼을 누르면 차시 목록으로 돌아가.':'다음 차시로 가자! 아래 버튼을 눌러 봐.']).then(()=>{next.disabled=false});next.onclick=()=>lesson===24?menu():movie(lesson+1)
+ app.innerHTML=frame()+'<section class="menu finish"><img src="assets/sami.webp" alt="삼이"><h1>'+ (lesson===24?'두 번째 달 연주를 마쳤어!':'혼자서 해냈어!')+'</h1><p>'+lesson+'차시 · '+lessons[lesson].title+'</p><button class="primary" id="next">'+(lesson===13?'삼이팡월드로 날아가기!':lesson===24?'차시 목록으로':'다음 차시로 가자!')+'</button></section>';home();const next=$('#next');next.disabled=true
+ narrate(lesson===13?['친구야, 오늘도 정말 잘했어!']:['친구야, 오늘도 정말 잘했어!',lesson===24?'두 번째 달 연주를 마쳤어! 아래 버튼을 누르면 차시 목록으로 돌아가.':'다음 차시로 가자! 아래 버튼을 눌러 봐.']).then(()=>{next.disabled=false});next.onclick=()=>lesson===13?worldEntry():lesson===24?menu():movie(lesson+1)
 }
 
 function handArt(hand){const points=[[40,177],[122,69],[198,35],[276,66],[348,115]],outline='M140 350L137 297C110 278 97 262 82 245L22 201C4 183 12 162 29 155C46 149 61 164 73 178L105 213C110 216 115 214 113 203L100 79C97 58 107 45 121 44C136 43 144 55 146 74L158 169C158 174 165 173 165 166L174 35C176 16 187 8 200 10C215 12 221 24 220 42L216 166C216 172 224 173 225 166L255 64C259 47 270 40 281 45C293 50 296 63 292 79L275 190C273 199 282 201 286 191L323 110C331 90 345 85 358 92C372 99 376 113 367 133L325 239C314 267 297 288 278 303L276 350Z';return `<svg class="lg-hand lg-hand-${hand}" viewBox="0 -30 400 370" role="img" aria-label="${hand==='left'?'왼손':'오른손'} 엄지 1부터 새끼손가락 5"><g transform="${hand==='left'?'translate(400 0) scale(-1 1)':''}"><path d="${outline}" fill="#f8d0b2" stroke="#b7866e" stroke-width="3"/></g>${points.map(([x,y],i)=>`<g data-lg-finger="${i+1}"><circle cx="${hand==='left'?400-x:x}" cy="${y-25}" r="23" fill="${['#ed8291','#efba50','#74baa0','#77b4db','#ae96d6'][i]}" stroke="white" stroke-width="3"/><text x="${hand==='left'?400-x:x}" y="${y-17}" text-anchor="middle" font-size="25" font-weight="bold" fill="#26364c">${i+1}</text></g>`).join('')}</svg>`;}
@@ -321,7 +336,7 @@ function studio(){
   $('.placement')?.remove();$('.identity').textContent='';$('.hopper')?.classList.remove('visible')
  }
  async function speak(line){
-  if(simple)await turnBoundary
+  await turnBoundary
   if(!current())return
   $('.direction').textContent=line
   await narrate([line])
@@ -347,7 +362,7 @@ function studio(){
    const first=cursor===0?'먼저 ':'이어서 '
    $('.direction').textContent=first+labelAt(c,v,durations[cursor])+' · 빛나는 자리를 눌러 봐!'
   }
-  if(mode==='post')$('.direction').textContent='편지를 먼저 눌러 봐!'
+  if(mode==='post')$('.direction').textContent=round?'한 번 더 편지를 눌러서 배달해 보자!':'먼저 편지를 눌러 봐!'
   if(c.score&&guide&&!composing){$('.model').innerHTML=staffSvg({score:[({60:-2,62:-1,64:0})[v]],reference:true,phrase:durations[cursor]===2},false)
    if(durations[cursor]===2)$('.model ellipse')?.setAttribute('fill','#fff8e9')}
   if(mode==='post'){
@@ -355,7 +370,7 @@ function studio(){
    $('.pieces').innerHTML='<button class="letter action-cue" draggable="true">✉　'+labelAt(c,v,durations[cursor])+'</button>'
    const letter=$('.letter')
    function take(){if(!active||parcel)return;parcel=true;cueAt(c,v,true);$('.direction').textContent=labelAt(c,v,durations[cursor])+' 자리에 편지를 놓아 줘.';letter.classList.remove('action-cue');letter.classList.add('carried');message('같은 자리에 놓아 봐.')
-    if((simple||round===0)&&cursor===0){pickup=speak('편지를 집었어! 이제 빛나는 자리에 놓아 줘.');$('.again').disabled=true}
+    if((simple||round===0)&&cursor===0){pickup=speak('편지를 집었어! 이제 빛나는 자리에 놓아 줘.').then(()=>{if(current()&&parcel&&simple)$('.direction').textContent='편지를 집었어! 이제 빛나는 자리의 건반을 눌러 봐!'});$('.again').disabled=true}
    }
    letter.onclick=take
    letter.onpointerdown=e=>{if(!active)return;take();letter.setPointerCapture(e.pointerId)}
@@ -374,7 +389,11 @@ function studio(){
    await narrate(['이제 네 차례야!']);if(!current())return
   }
   $('.direction').textContent=instruction
-  if(simple&&!composing)turnBoundary=narrate(['이제 네 차례야!'])
+  if(!composing&&(simple||round>0)){
+   if(simple&&mode==='missing')turnBoundary=narrate(['빈자리에 들어갈 소리를 찾아 줘.'],'물음표는 어떤 계이름일지 눌러 보자!')
+   else if(simple&&mode==='post')turnBoundary=narrate(['편지를 눌러 집고, 그림과 같은 자리에 놓아 줘.'],round?'한 번 더 편지를 눌러서 배달해 보자!':'먼저 편지를 눌러 봐!')
+   else turnBoundary=narrate(['이제 네 차례야!'])
+  }
   active=true;$('.studio').dataset.state=composing?'compose':'respond'
   if(composing){strip([0,0,0,0],false);message('마음에 드는 자리 네 곳을 골라 봐.');c.pool.forEach(v=>cueAt(c,v,true));return}
   if(mode==='missing'){strip(notes,true);$('.pieces').lastElementChild.textContent='?'}else strip(expected,mode==='follow'||simple&&mode==='make')
@@ -384,7 +403,7 @@ function studio(){
     const pitch=Number(key.dataset.key)
     key.textContent=pitch===missing?'?':notes.includes(pitch)?pitchName(pitch):''
    }
-   $('.direction').textContent='물음표에는 어떤 계이름일까?'
+   $('.direction').textContent='물음표는 어떤 계이름일지 눌러 보자!'
   }
   if(simple&&mode==='make'&&!composing)$('.direction').textContent='네가 만든 계이름을 보고 차례로 눌러 봐!'
   message(mode==='missing'?'마지막 자리 하나를 찾아 봐.':'이제 네 차례야!');target()
@@ -413,6 +432,11 @@ function studio(){
    if(notes.length===4){$('.studio').dataset.state='demo';active=false;composing=false;expected=[...notes];durations=[...lengths];reproduce()}
    return
   }
+  if(simple&&mode==='post'&&v===expected[cursor]){
+   const letter=$('.letter'),key=$('[data-key="'+v+'"]'),from=letter.getBoundingClientRect(),to=key.getBoundingClientRect()
+   const stamp=document.createElement('span');stamp.className='delivered-letter';stamp.textContent='✉';key.append(stamp)
+   stamp.animate([{transform:'translate('+ (from.x+from.width/2-to.x-to.width/2)+'px,'+(from.y+from.height/2-to.y-to.height*.68)+'px) scale(1.6)'},{transform:'translate(0,0)'}],{duration:520,easing:'ease-out'})
+  }
   if(v!==expected[cursor]){message(labelAt(c,v,durations[cursor])+' · 다시 찾아 봐.');retry(guide?'빛나는 자리에서 다시 골라 봐.':'다시 해 보자!');return}
   if(c.rhythm&&mode!=='post'&&Math.abs(duration/beat-durations[cursor])>.54){message('누르고 있는 길이도 맞춰 봐. '+labelAt(c,v,durations[cursor]));retry('손을 떼는 순간도 들어 봐. 짧은 음은 한 박, 긴 음은 두 박이야.');return}
   const chip=mode==='missing'?$('.pieces').lastElementChild:$('.pieces').children[cursor];if(chip&&mode!=='post'){chip.textContent=labelAt(c,v,durations[cursor]);chip.classList.add('collected')}
@@ -430,10 +454,12 @@ function studio(){
   $('.ribbon').textContent='방금 찾은 순서'
   $('.identity').textContent=labelAt(c,expected.at(-1),durations.at(-1))
   strip(expected,true)
-  message(c.idea)
-  $('.direction').textContent=c.idea
-  if(simple&&round<limit-1){await speak('그래, 잘했어!');if(!current())return}
-  if(round===limit-1){
+  const feedback=station===stations.length-1&&!simple?c.idea:'잘했어!'
+  message(feedback)
+  $('.direction').textContent=feedback
+  await turnBoundary
+  if(!current())return
+  if(round===limit-1&&station===stations.length-1&&!simple){
    await wait(1100);if(!current())return
    await speak(lessons[lesson].recap);if(!current())return
   }
@@ -456,10 +482,22 @@ function studio(){
   if(!current())return
   $('.studio').dataset.state='demo'
   const replay=$('.again');replay.disabled=true
-  if(simple||round===0||replayRequested)await speak(intro)
+  if(simple&&mode==='post'&&!round)await speak('이번에는 편지 배달이야.')
+  else if(simple&&mode==='missing'&&!round)await speak('이번에는 마지막 자리가 비었어.')
+  else if(round===0||replayRequested)await speak(intro)
+  else{
+   if(simple&&mode==='missing')await narrate(['빈자리에 들어갈 소리를 찾아 줘.'],'이번에도 물음표 자리를 찾아보자!')
+   else await speak('한 번 더 해 보자!')
+   if(!current())return
+   if(mode==='post')$('.direction').textContent='한 번 더 편지를 눌러서 배달해 보자!'
+   if(mode==='missing')$('.direction').textContent='이번에도 물음표 자리를 찾아보자!'
+  }
   if(!current())return
   if(mode==='make'){notes=[];lengths=[];composing=true;await arm();if(current()&&replay.isConnected)replay.disabled=false;return}
-  $('.direction').textContent='삼이가 먼저 보여 줄게. 잘 보고 들어 봐!';strip(notes,true);await playback(notes,lengths)
+  if(!simple||mode!=='post'){
+   if(!round||replayRequested)$('.direction').textContent='삼이가 먼저 보여 줄게. 잘 보고 들어 봐!'
+   strip(notes,true);await playback(notes,lengths)
+  }
   if(!current())return
   expected=mode==='missing'?[notes.at(-1)]:[...notes]
   durations=mode==='missing'?[lengths.at(-1)]:[...lengths]
@@ -474,4 +512,6 @@ function opening(){
  function play(){v.play().then(()=>{start.hidden=true}).catch(()=>{start.hidden=false})}
  v.onended=menu;start.onclick=play;$('#skip').onclick=menu;play()
 }
-opening()
+const requestedLesson=Number(new URLSearchParams(location.search).get('lesson'))
+if(lessons[requestedLesson])movie(requestedLesson)
+else opening()

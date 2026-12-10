@@ -31,3 +31,6 @@ header button{color:#503b29;text-shadow:none}
 .lesson-card a:focus-visible{outline:3px solid #bd5e04}
 .simple-thirteen .letter{position:relative;isolation:isolate;min-width:8em;min-height:4.3em;border:2px solid #ba8150;border-radius:.65em;background:linear-gradient(32deg,transparent 49%,#dba779 50%,transparent 51%) left bottom/51% 70% no-repeat,linear-gradient(-32deg,transparent 49%,#dba779 50%,transparent 51%) right bottom/51% 70% no-repeat,linear-gradient(#fff4d7,#ffdfa9);box-shadow:0 4px 0 #be945f;font-weight:800;color:#634524}
 .simple-thirteen .letter:before{content:'♥';position:absolute;right:.45em;top:.14em;color:#bd6267}
+.white.recap-glow{background:#ffdf69;box-shadow:inset 0 0 0 3px #da951a,0 0 18px #ffcc56}
+.delivered-letter{position:absolute;z-index:4;left:0;right:0;top:55%;text-align:center;font-size:1.6rem;line-height:1;color:#a84752;pointer-events:none}
+.simple-thirteen .keys .white{position:relative}
