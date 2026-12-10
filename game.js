@@ -1,6 +1,6 @@
 import {course,counts,stations,practiceRound} from './workshop.js?v=l13-short1'
 import {preparePiano,pianoSource,pitchName} from './piano.js'
-const {lessons,voice,instructions,workshopLines}=await (await fetch('lessons.json?v=turns2')).json()
+const {lessons,voice,instructions,workshopLines}=await (await fetch('lessons.json?v=lesson14b')).json()
 const app=document.querySelector('#app')
 const names=['도','레','미','파','솔','라','시','높은 도']
 const pitches=[60,62,64,65,67,69,71,72], leftPitches=[53,55,57,59,60,62,64,65]
@@ -112,7 +112,7 @@ async function gameSpeech(lines,after){
  const board=$('.board')
  board.inert=true;board.dataset.listening='true'
  const status=$('.turn-status')
- if(status)status.textContent=lesson===13?'':'먼저 들어 봐'
+ if(status)status.textContent=lesson<=14?'':'먼저 들어 봐'
  const ok=await narrate(lines)
  if(scene!==at)return
  board.inert=false;delete board.dataset.listening
@@ -144,7 +144,7 @@ function frame(){return '<header><button id="home">차시 목록</button><strong
 function home(){ $('#home').onclick=menu }
 function movie(n){
  clear();audio();lesson=n;station=0;round=0;studioDone=false;phase=0;step=0;app.style.setProperty('--room','url(assets/'+lessons[n].room+'.webp)')
- app.innerHTML=frame()+'<section class="movie"><video controls playsinline preload="auto" src="films/'+n+'.mp4?v=voice-audit1"></video><button id="begin">교육 게임 시작</button></section>';home()
+ app.innerHTML=frame()+'<section class="movie"><video controls playsinline preload="auto" src="films/'+n+'.mp4?v='+(n===14?'lesson14b':'voice-audit1')+'"></video><button id="begin">교육 게임 시작</button></section>';home()
  const v=$('video');v.onended=draw;v.play().catch(()=>{});$('#begin').onclick=draw
 }
 function staffSvg(t,guide){
@@ -167,7 +167,7 @@ function faSolTurn(){return lesson===13&&phase===1}
 function turnLine(){return faSolTurn()&&index===0?'파를 먼저 눌러 봐!':instructions[lesson][phase][step]}
 function updatePrompt(){
  const span=$('.turn-line')
- if(span)span.textContent=turnLine()
+ if(span)span.textContent=lesson===14&&phase<2?pitchName(task().answer[index])+' 건반을 눌러 봐!':turnLine()
 }
 function draw(){
  clear();index=0;const t=task(),guide=phase<2
@@ -187,7 +187,7 @@ function draw(){
  const cue=()=>{if(t.cue&&!locked)tone(t.cue)}
  tool('다시 설명 듣기',()=>{if(!playing&&!timing&&!locked)gameSpeech([turnLine()],cue)})
  const intro=['지난 시간에 배운 걸 떠올려 보자.','이번에는 함께 해 보자.','이제 혼자 해 보자.'][phase]
- gameSpeech(lesson===13&&phase===2?[lessons[13].recap,line]:step===0?[intro,line]:[line],cue)
+ gameSpeech(lesson===13&&phase===2?[lessons[13].recap,line]:step===0&&!(lesson===14&&phase===1)?[intro,line] :[line],cue)
 }
 function bindKeys(t){
  app.querySelectorAll('[data-key]').forEach(b=>{
@@ -211,7 +211,7 @@ async function echo(){if(playing||locked)return;index=0;playing=true;heard=false
 }
 function answer(value){
  if(locked)return;const t=task();if(t.type==='staff')markStaff(value);if(t.type==='choice')$('.visual').dataset.picked=value;if(value!==t.answer[index]){if(faSolTurn()){guideKey();message(index===0?'파를 먼저 찾아보자.':'파 바로 오른쪽의 솔을 찾아보자.');gameSpeech([turnLine()]);return}index=0;const retry=t.echo?'소리 듣기 버튼을 다시 누르고, 다 들으면 연주해 봐.':'다시 한번 생각하고 처음부터 해 보자.';message(retry);if(t.echo){heard=false;disableKeys(true)}else if(phase<2)guideKey();gameSpeech([retry]);return}
- index++;if(index===t.answer.length){win();return}if(phase<2)guideKey();if(faSolTurn()){updatePrompt();message('파를 찾았어!');gameSpeech([turnLine()]);return}message(index+'번째 소리까지 이었어!')
+ index++;if(index===t.answer.length){win();return}if(phase<2){guideKey();if(lesson===14)updatePrompt()}if(faSolTurn()){updatePrompt();message('파를 찾았어!');gameSpeech([turnLine()]);return}message(index+'번째 소리까지 이었어!')
 }
 function guideKey(){app.querySelectorAll('.white').forEach(b=>b.classList.toggle('lit',+b.dataset.key===task().answer[index]))}
 function win(){locked=true;timing=false;const t=task();const value=t.answer.at(-1);const board=$('.board');board.inert=true;message((t.type==='staff'?staffName(value):t.type==='choice'?value:pitchName(value))+' · '+course(lesson).idea);later(()=>gameSpeech(['그래, 잘했어!'],()=>{step++;if(step===tasks[lesson][phase].length){step=0;phase++}if(phase===3)finish();else if(phase===2&&!studioDone)studio();else draw()}),1050)}
@@ -347,6 +347,7 @@ function studio(){
   for(let i=0;i<seq.length;i++){
    if(!current())return
    const dur=lens[i]||1
+   if(lesson===14){app.querySelector('.instrument .lit')?.classList.remove('lit');cueAt(c,seq[i],true)}
    displayAt(c,seq[i],dur,true);$('.pieces .chip:nth-child('+(i+1)+')')?.classList.add('sounding')
    await wait(c.rhythm?dur*beat:850)
    if(!current())return
@@ -385,11 +386,11 @@ function studio(){
   clearMarks();cursor=0
   const instruction=composing?'마음에 드는 자리 네 곳을 눌러 봐!':mode==='missing'?'물음표 자리 하나를 찾아 눌러 봐!':mode==='echo'||mode==='make'?'기억한 순서대로 눌러 봐!':'이제 네 차례야!'
   $('.direction').textContent=instruction
-  if(!composing&&round===0&&!simple){
+  if(!composing&&round===0&&!simple&&lesson!==14){
    await narrate(['이제 네 차례야!']);if(!current())return
   }
   $('.direction').textContent=instruction
-  if(!composing&&(simple||round>0)){
+  if(!composing&&(simple||lesson===14||round>0)){
    if(simple&&mode==='missing')turnBoundary=narrate(['빈자리에 들어갈 소리를 찾아 줘.'],'물음표는 어떤 계이름일지 눌러 보자!')
    else if(simple&&mode==='post')turnBoundary=narrate(['편지를 눌러 집고, 그림과 같은 자리에 놓아 줘.'],round?'한 번 더 편지를 눌러서 배달해 보자!':'먼저 편지를 눌러 봐!')
    else turnBoundary=narrate(['이제 네 차례야!'])
@@ -454,7 +455,7 @@ function studio(){
   $('.ribbon').textContent='방금 찾은 순서'
   $('.identity').textContent=labelAt(c,expected.at(-1),durations.at(-1))
   strip(expected,true)
-  const feedback=station===stations.length-1&&!simple?c.idea:'잘했어!'
+  const feedback=station===stations.length-1&&!simple&&(lesson!==14||round===limit-1)?c.idea:'잘했어!'
   message(feedback)
   $('.direction').textContent=feedback
   await turnBoundary
