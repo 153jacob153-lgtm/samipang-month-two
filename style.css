@@ -26,3 +26,6 @@ header button{color:#503b29;text-shadow:none}
 #app>.academy-wall{z-index:-1}
 .academy-wall+.menu{margin:0 auto}
 @media(max-height:520px){.academy-wall+.menu{padding:5px}.academy-wall+.menu .cards{margin-top:3px;gap:4px}.academy-wall+.menu .cards button{padding:4px}}
+.lesson-card{display:grid;grid-template-rows:1fr auto}
+.lesson-card a{text-align:center;color:#245943;background:#fffaf1;border:1px solid #bfac8b;border-radius:9px;padding:4px;font-size:14px;font-weight:650;text-decoration:none}
+.lesson-card a:focus-visible{outline:3px solid #bd5e04}

@@ -116,7 +116,14 @@ function completed(){try{return JSON.parse(localStorage.getItem('samipang-month2
 function menu(){
  clear();app.style.removeProperty('--room')
  app.innerHTML='<div class="academy-wall" role="img" aria-label="가운데 간판에 153셀라음악학원, 오른쪽 액자에 셀라 핑크 원형 로고"><span class="academy-sign"><img src="assets/academy-ink.svg" alt=""><b>153셀라음악학원</b></span><span class="academy-round"><img src="assets/153sella-coral-20261108.jpg" alt=""></span></div><section class="menu"><h1>삼이팡 음악 놀이터</h1><p>두 번째 달 · 함께 놀 차시를 골라 봐!</p><div class="cards"></div></section>'
- for(const [id,d] of Object.entries(lessons)){const b=document.createElement('button');b.dataset.lesson=id;b.innerHTML='<small>'+id+'차시 '+(completed().includes(+id)?'✓ 마쳤어요':'')+'</small><b>'+d.title+'</b>';b.onclick=()=>movie(+id);$('.cards').append(b)}
+ for(const [id,d] of Object.entries(lessons)){const b=document.createElement('button');b.dataset.lesson=id;b.innerHTML='<small>'+id+'차시 '+(completed().includes(+id)?'✓ 마쳤어요':'')+'</small><b>'+d.title+'</b>';b.onclick=()=>movie(+id);const card=document.createElement('div');
+  card.className='lesson-card';
+  const preview=document.createElement('a');
+  preview.href='preview.html#'+id;
+  preview.target='_blank';preview.rel='noopener';
+  preview.textContent='단계 이미지 보기';
+  preview.setAttribute('aria-label',id+'차시 단계 이미지 보기');
+  card.append(b,preview);$('.cards').append(card)}
  const at=scene
  const playMenu=()=>narrate(['함께 놀 차시를 골라 봐!'])
  playMenu().then(ok=>{

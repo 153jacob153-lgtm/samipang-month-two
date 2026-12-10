@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2개월차 · 단계별 첫 화면</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f3e9;color:#283c33;font:16px/1.5 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:24px}h1{font-size:clamp(24px,4vw,36px);margin:0 0 16px}h2{font-size:21px}nav,.actions{display:flex;flex-wrap:wrap;gap:8px}a,button{font:inherit;cursor:pointer;color:inherit;border-radius:10px;border:1px solid #bac8b9;padding:9px 14px;background:white;text-decoration:none}a[aria-current]{background:#23563f;color:white}#stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:14px}#stages button{text-align:left;padding:0;overflow:hidden;font-weight:650}#stages img{width:100%;aspect-ratio:18/13;object-fit:contain;background:#eee9df;display:block}#stages span{display:block;padding:10px}dialog{width:min(980px,96vw);max-height:96dvh;border:0;border-radius:16px;padding:14px;background:#fffcf6;color:inherit}dialog::backdrop{background:#15271ee0}dialog img{width:100%;height:min(64dvh,640px);object-fit:contain;display:block}.actions{align-items:center;justify-content:space-between}button:disabled{opacity:.45}button:focus-visible,a:focus-visible{outline:3px solid #b4601d}
+</style></head><body><main><h1>2개월차 · 단계별 첫 화면</h1><nav aria-label="차시 선택" id="lessons"></nav><h2 id="title"></h2><div id="stages"></div></main>
+<dialog aria-labelledby="caption"><div class="actions"><strong id="caption"></strong><button id="close">닫기</button></div><img id="large" alt=""><div class="actions"><button id="prev">← 이전 단계</button><output id="position"></output><button id="next">다음 단계 →</button></div></dialog>
+<script type="module">
+const lessons=(await (await fetch('lessons.json')).json()).lessons;
+const labels=['설명영상','지난 시간 복습','함께 해 보자','삼이를 따라가요','이름표 편지를 배달해요','마지막 자리를 찾아요','내가 만든 음악 길','기억해서 다시 해요','이제 혼자 해 보자','마무리'];
+const get=id=>document.getElementById(id),dialog=document.querySelector('dialog');
+let lesson,stage;
+function show(i){
+ if(i<0||i>=labels.length)return;
+ stage=i;
+ get('large').src='assets/stage-preview/'+lesson+'-'+i+'.webp';
+ get('large').alt=get('caption').textContent=lesson+'차시 · '+labels[i];
+ get('position').textContent=(i+1)+' / '+labels.length;
+ get('prev').disabled=i===0;
+ get('next').disabled=i===labels.length-1;
+ if(!dialog.open)dialog.showModal();
+}
+function render(){
+ const n=Number(location.hash.slice(1));
+ lesson=n>=13&&n<=24&&Number.isInteger(n)?n:13;
+ if(dialog.open)dialog.close();
+ get('title').textContent=lesson+'차시 · '+lessons[lesson].title;
+ for(const a of get('lessons').children){if(a.hash==='#'+lesson)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+ get('stages').replaceChildren(...labels.map((name,i)=>{
+  const image=new Image(),button=document.createElement('button'),caption=document.createElement('span');
+  image.src='assets/stage-preview/'+lesson+'-'+i+'.webp';image.alt='';
+  caption.textContent=(i+1)+'. '+name;button.append(image,caption);button.onclick=()=>show(i);return button;
+ }));
+}
+for(let n=13;n<=24;n++){const a=document.createElement('a');a.href='#'+n;a.textContent=n+'차시';get('lessons').append(a)}
+get('prev').onclick=()=>show(stage-1);get('next').onclick=()=>show(stage+1);get('close').onclick=()=>dialog.close();
+dialog.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(stage+(e.key==='ArrowLeft'?-1:1))}};
+window.addEventListener('hashchange',render);render();
+</script></body></html>
