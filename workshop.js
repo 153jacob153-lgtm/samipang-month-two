@@ -18,13 +18,20 @@ export const stations=[
 ]
 export const course=n=>curricula[n]
 export const counts={
- 13:[3,2,3,1,1],14:[5,4,4,4,5],15:[5,5,4,5,4],16:[5,5,5,5,5],17:[5,4,4,4,5],18:[5,5,4,5,4],
+ 13:[3,2,3,1,1],14:[3,2,3,1,1],15:[5,5,4,5,4],16:[5,5,5,5,5],17:[5,4,4,4,5],18:[5,5,4,5,4],
  19:[5,5,4,4,5],20:[5,5,5,5,5],21:[5,5,5,5,5],22:[5,5,4,5,5],23:[5,5,4,5,5],24:[5,4,4,4,4]
 }
 export function practiceRound(n,s,r){
  const c=course(n),pattern=(r+s)%c.motifs.length
  const shortRounds=[c.motifs,[[65],[67]],[[65,67],[60,62],[60,62,64]],[],[[65,67]]]
- const notes=n===13?[...(shortRounds[s][r]||[])]:[...c.motifs[pattern]]
+ const descendingRounds=[
+  [[67,65,64],[64,62,60],[67,65,64,62,60]],
+  [[67],[65]],
+  [[67,65],[65,64],[64,62,60]],
+  [[]],
+  [[67,65,64]]
+ ]
+ const notes=n===14?[...descendingRounds[s][r]]:n===13?[...(shortRounds[s][r]||[])]:[...c.motifs[pattern]]
  const lengths=notes.map((_,i)=>c.rhythm?(notes.length===2?2:i===notes.length-1?2:1):1)
  return {notes,lengths}
 }

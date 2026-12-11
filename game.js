@@ -1,4 +1,4 @@
-import {course,counts,stations,practiceRound} from './workshop.js?v=l13-short1'
+import {course,counts,stations,practiceRound} from './workshop.js?v=down14short'
 import {preparePiano,pianoSource,pitchName} from './piano.js'
 const {lessons,voice,instructions,workshopLines}=await (await fetch('lessons.json?v=lesson14b')).json()
 const app=document.querySelector('#app')
@@ -17,7 +17,7 @@ const identify=pos=>pick('음표 머리가 어디에 있을까? 아래에서부�
 const pair=(first,second)=>[key('파 건반을 찾아 눌러 줘.',[first]),key('도 건반을 찾아 눌러 줘.',[second])]
 const tasks={
 13:[[key('검은건반 세 개 묶음 왼쪽의 파를 찾아봐.',[65])],[key('파에서 오른쪽 이웃 솔로 가 보자.',[65,67])],[key('도에서 솔까지 한 칸씩 올라가 봐!',up)]],
-14:[[key('도에서 솔까지 올라가 보자.',up)],[key('솔에서 파, 미로 내려와 봐.',down.slice(0,3))],[key('솔에서 시작해 도까지 내려와 봐!',down,{startG:true})]],
+14:[[key('도에서 솔까지 올라가 보자.',up)],[key('솔에서 파, 미로 내려와 봐.',down.slice(0,3))],[key('솔에서 시작해 도까지 내려와 봐!',down)]],
 15:[[key('오른손 엄지로 도, 검지로 레를 차례로 눌러 봐.',[60,62])],[finger('3번'),key('같은 자리에서 중지로 미를 눌러 봐.',[64])],[finger('3번'),key('그 손가락으로 방금 들은 음을 쳐 봐.',[64],{cue:64})]],
 16:[[staff('맨 아래 첫째 줄을 짚어 봐.',0)],[staff('첫째 줄과 둘째 줄 사이, 첫째 칸을 짚어 봐.',1,true)],[staff('아래에서 둘째 줄을 짚어 봐.',2),staff('이번엔 아래에서 둘째 칸을 짚어 봐.',3,true)]],
 17:[[key('도 건반에서 한 박 소리를 내 보자.',[60])],[rhythm()],[rhythm()]],
@@ -161,7 +161,7 @@ function staffSvg(t,guide){
  return s+'</svg>'
 }
 function keyHtml(t,guide){const notes=t.left?leftPitches:pitches,black=t.left?[1,2,3,5,6]:[1,2,4,5,6]
- return '<div class="keys">'+notes.map((p,i)=>{const label=t.left?['파','솔','라','시','가온도','레','미','파'][i]:names[i];return '<button class="white'+(guide&&!t.echo&&p===t.answer[index]?' lit':'')+'" data-key="'+p+'" aria-label="'+(i+1)+'번째 흰건반">'+(guide?label:t.left&&p===60||t.reference&&p===60?'가온도':t.startG&&p===67?'솔':'')+'</button>'}).join('')+black.map(i=>'<button class="black" data-key="'+(notes[i-1]+1)+'" aria-label="검은건반 '+i+'" style="left:'+i*12.5+'%"></button>').join('')+'</div>'
+ return '<div class="keys">'+notes.map((p,i)=>{const label=t.left?['파','솔','라','시','가온도','레','미','파'][i]:names[i];return '<button class="white'+(guide&&!t.echo&&p===t.answer[index]?' lit':'')+'" data-key="'+p+'" aria-label="'+(i+1)+'번째 흰건반">'+(guide?label:t.left&&p===60||t.reference&&p===60?'가온도':'')+'</button>'}).join('')+black.map(i=>'<button class="black" data-key="'+(notes[i-1]+1)+'" aria-label="검은건반 '+i+'" style="left:'+i*12.5+'%"></button>').join('')+'</div>'
 }
 function faSolTurn(){return lesson===13&&phase===1}
 function turnLine(){return faSolTurn()&&index===0?'파를 먼저 눌러 봐!':instructions[lesson][phase][step]}
@@ -317,7 +317,7 @@ function studio(){
  const guide=mode==='follow'||mode==='post'
  const primary={follow:c.staff?3:c.rhythm?5:0,post:c.staff?4:1,missing:c.staff?10:2,make:6,echo:7}[mode]
  const intro=workshopLines[primary]
- const simple=lesson===13
+ const simple=lesson===13||(lesson===14&&mode==='post')
  app.innerHTML=frame()+'<section class="speech"><img src="assets/'+voice[intro].role+'.webp" alt=""><div class="bubble"><small>'+title+' · '+(round+1)+' / '+limit+'</small><span class="direction"></span></div></section><section class="board studio"><div class="ribbon"></div><div class="model"></div><div class="pieces"></div><div class="instrument"></div><strong class="identity" aria-live="polite"></strong><p class="msg" aria-live="polite"></p><div class="tools"></div></section>';home()
  $('.studio').classList.toggle('simple-thirteen',simple)
  $('.direction').textContent=intro
